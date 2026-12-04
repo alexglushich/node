@@ -1,0 +1,41 @@
+name: Test image
+
+on:
+  push:
+    branches: [test-image]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # ponytail: amd64 only, add linux/arm64 (ubuntu-24.04-arm runner) if an arm node shows up
+      - name: Build and push
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/node"
+          docker buildx build \
+            --file docker/Dockerfile \
+            --platform linux/amd64 \
+            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+            --tag "${IMAGE}:hot-reload" \
+            --tag "${IMAGE}:hot-reload-${GITHUB_SHA::7}" \
+            --push \
+            .
+          echo "Pushed ${IMAGE}:hot-reload (${GITHUB_SHA::7})" >> "$GITHUB_STEP_SUMMARY"
